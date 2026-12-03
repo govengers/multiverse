@@ -478,6 +478,13 @@ Data lives under `~/.claude/ingester/` (override via `INGESTER_HOME`): `state/` 
 `dispatch.log`. Model: **Sonnet** (interactive = subscription quota). To disable, remove
 the Stop-hook entry — any queued jobs are inert without it.
 
+The session runs on the machine's Claude Code login: it never inherits `ANTHROPIC_BASE_URL`,
+`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` or `CLAUDE_CODE_OAUTH_TOKEN` from the session whose
+Stop hook started it. To route it elsewhere, set `INGESTER_CLAUDE_WRAPPER` (next to
+`INGESTER_BRAIN` on the hook command) to a command that starts `claude` with its own route, e.g.
+`INGESTER_CLAUDE_WRAPPER=vibemon-env`. A running session keeps its route until it is recreated
+(`tmux kill-session -t multi-ingest` while it is idle).
+
 ## Layout
 
 ```

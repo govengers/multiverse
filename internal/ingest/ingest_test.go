@@ -148,6 +148,31 @@ func TestInheritedEnvStripped(t *testing.T) {
 	}
 }
 
+func TestLaunchCommandWrapper(t *testing.T) {
+	plain := launchCommand(nil, "/bin/claude", "/s.json")
+	if plain != `exec "/bin/claude" --model sonnet --dangerously-skip-permissions --settings "/s.json"` {
+		t.Errorf("without wrapper: %s", plain)
+	}
+	wrapped := launchCommand([]string{"vibemon-env", "--x"}, "/bin/claude", "/s.json")
+	if wrapped != `exec "vibemon-env" "--x" "/bin/claude" --model sonnet --dangerously-skip-permissions --settings "/s.json"` {
+		t.Errorf("with wrapper: %s", wrapped)
+	}
+	// claude gets what the wrapper adds, on an env that lost the inherited route
+	fake := filepath.Join(t.TempDir(), "claude")
+	if err := os.WriteFile(fake, []byte("#!/bin/sh\nenv\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sh", "-c", unsetInherited+launchCommand([]string{"env", "ANTHROPIC_BASE_URL=https://proxy.example"}, fake, "/s.json"))
+	cmd.Env = []string{"PATH=/usr/bin:/bin", "ANTHROPIC_BASE_URL=http://127.0.0.1:6661", "ANTHROPIC_API_KEY=k"}
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("sh: %v", err)
+	}
+	if !contains(string(out), "ANTHROPIC_BASE_URL=https://proxy.example") || contains(string(out), "6661") || contains(string(out), "ANTHROPIC_API_KEY") {
+		t.Errorf("claude's env through the wrapper:\n%s", out)
+	}
+}
+
 func contains(s, sub string) bool { return len(s) >= len(sub) && indexOf(s, sub) >= 0 }
 func indexOf(s, sub string) int {
 	for i := 0; i+len(sub) <= len(s); i++ {

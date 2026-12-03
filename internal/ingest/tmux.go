@@ -13,10 +13,16 @@ import (
 // SessionName is the dedicated tmux session that hosts the steered Claude agent.
 const SessionName = "multi-ingest"
 
+// ClaudeWrapper is the command the session's claude starts under (INGESTER_CLAUDE_WRAPPER,
+// split on whitespace, e.g. "vibemon-env" for an auth proxy that supplies its own
+// base URL and key). Empty: claude runs on the machine's Claude Code login. Set it,
+// like INGESTER_BRAIN, on the Stop-hook command and any cron entry.
+var ClaudeWrapper = strings.Fields(os.Getenv("INGESTER_CLAUDE_WRAPPER"))
+
 // authVars route Claude Code away from its own login: a base URL (an auth proxy, a
-// gateway) or a credential the triggering session happened to run with. The
-// ingester always runs on the machine's Claude Code login (subscription quota),
-// whichever session's Stop hook started it.
+// gateway) or a credential the triggering session happened to run with. They are
+// never inherited, so the route is ClaudeWrapper's, whichever session's Stop hook
+// started the ingester.
 var authVars = []string{"ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
 
 // unsetInherited is the shell prefix that drops every HERDR_* variable and the
@@ -26,7 +32,7 @@ var authVars = []string{"ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "ANTHROPIC_AU
 var unsetInherited = `unset $(env | grep -o '^HERDR_[A-Za-z0-9_]*') ` + strings.Join(authVars, " ") + `; `
 
 // EnsureSession makes sure the dedicated tmux session is alive with an interactive
-// Claude (Sonnet, subscription quota) running in the target brain's dir. It is
+// Claude (Sonnet; the machine's login unless ClaudeWrapper routes it) running in the target brain's dir. It is
 // recursion-guarded (MULTI_INGEST=1) so its own Stop event cannot re-trigger
 // ingestion; the runner settings add no hooks but do not disable the global ones.
 // It never sees HERDR_* (the hook runs in a herdr pane), otherwise herdr's
@@ -46,8 +52,7 @@ func EnsureSession() error {
 	if err != nil {
 		return err
 	}
-	launch := unsetInherited + fmt.Sprintf("exec %q --model sonnet --dangerously-skip-permissions --settings %q",
-		claudePath(), runnerSettings())
+	launch := unsetInherited + launchCommand(ClaudeWrapper, claudePath(), runnerSettings())
 	cmd := exec.Command("tmux", "new-session", "-d",
 		"-s", SessionName,
 		"-x", "220", "-y", "50",
@@ -60,6 +65,17 @@ func EnsureSession() error {
 	}
 	time.Sleep(6 * time.Second) // let the TUI boot before we steer it
 	return nil
+}
+
+// launchCommand is the shell command that execs claude, under wrapper when one is set.
+func launchCommand(wrapper []string, claude, settings string) string {
+	var b strings.Builder
+	b.WriteString("exec")
+	for _, w := range wrapper {
+		fmt.Fprintf(&b, " %q", w)
+	}
+	fmt.Fprintf(&b, " %q --model sonnet --dangerously-skip-permissions --settings %q", claude, settings)
+	return b.String()
 }
 
 // withoutInherited returns env minus every HERDR_* entry and the authVars.
