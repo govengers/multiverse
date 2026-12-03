@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -12,17 +13,25 @@ import (
 // SessionName is the dedicated tmux session that hosts the steered Claude agent.
 const SessionName = "multi-ingest"
 
-// unsetHerdr is the shell prefix that drops every HERDR_* variable before claude
-// starts. An already-running tmux server hands its global env (possibly started
-// from a herdr pane) to new sessions, which cmd.Env cannot reach.
-const unsetHerdr = `unset $(env | grep -o '^HERDR_[A-Za-z0-9_]*'); `
+// authVars route Claude Code away from its own login: a base URL (an auth proxy, a
+// gateway) or a credential the triggering session happened to run with. The
+// ingester always runs on the machine's Claude Code login (subscription quota),
+// whichever session's Stop hook started it.
+var authVars = []string{"ANTHROPIC_BASE_URL", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"}
+
+// unsetInherited is the shell prefix that drops every HERDR_* variable and the
+// authVars before claude starts. An already-running tmux server hands its global
+// env (possibly started from a herdr pane or a proxied session) to new sessions,
+// which cmd.Env cannot reach.
+var unsetInherited = `unset $(env | grep -o '^HERDR_[A-Za-z0-9_]*') ` + strings.Join(authVars, " ") + `; `
 
 // EnsureSession makes sure the dedicated tmux session is alive with an interactive
 // Claude (Sonnet, subscription quota) running in the target brain's dir. It is
 // recursion-guarded (MULTI_INGEST=1) so its own Stop event cannot re-trigger
 // ingestion; the runner settings add no hooks but do not disable the global ones.
 // It never sees HERDR_* (the hook runs in a herdr pane), otherwise herdr's
-// SessionStart hook registers it as that pane's agent. A dead session is recreated.
+// SessionStart hook registers it as that pane's agent, and never the authVars.
+// A dead session is recreated.
 func EnsureSession() error {
 	if _, err := exec.LookPath("tmux"); err != nil {
 		return fmt.Errorf("tmux not found on PATH: %w", err)
@@ -37,7 +46,7 @@ func EnsureSession() error {
 	if err != nil {
 		return err
 	}
-	launch := unsetHerdr + fmt.Sprintf("exec %q --model sonnet --dangerously-skip-permissions --settings %q",
+	launch := unsetInherited + fmt.Sprintf("exec %q --model sonnet --dangerously-skip-permissions --settings %q",
 		claudePath(), runnerSettings())
 	cmd := exec.Command("tmux", "new-session", "-d",
 		"-s", SessionName,
@@ -45,7 +54,7 @@ func EnsureSession() error {
 		"-c", brainDir,
 		"-e", "MULTI_INGEST=1",
 		"sh", "-c", launch)
-	cmd.Env = withoutHerdr(os.Environ()) // a tmux server started here must not inherit them
+	cmd.Env = withoutInherited(os.Environ()) // a tmux server started here must not inherit them
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("tmux new-session: %v: %s", err, out)
 	}
@@ -53,11 +62,12 @@ func EnsureSession() error {
 	return nil
 }
 
-// withoutHerdr returns env minus every HERDR_* entry.
-func withoutHerdr(env []string) []string {
+// withoutInherited returns env minus every HERDR_* entry and the authVars.
+func withoutInherited(env []string) []string {
 	var out []string
 	for _, kv := range env {
-		if !strings.HasPrefix(kv, "HERDR_") {
+		name, _, _ := strings.Cut(kv, "=")
+		if !strings.HasPrefix(name, "HERDR_") && !slices.Contains(authVars, name) {
 			out = append(out, kv)
 		}
 	}

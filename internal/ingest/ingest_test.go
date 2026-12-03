@@ -122,25 +122,28 @@ func TestSanitize(t *testing.T) {
 	}
 }
 
-func TestHerdrEnvStripped(t *testing.T) {
-	got := withoutHerdr([]string{"HERDR_ENV=1", "PATH=/bin", "HERDR_PANE_ID=w1:p3", "MY_HERDR=keep"})
-	if len(got) != 2 || got[0] != "PATH=/bin" || got[1] != "MY_HERDR=keep" {
-		t.Errorf("withoutHerdr = %q", got)
+func TestInheritedEnvStripped(t *testing.T) {
+	got := withoutInherited([]string{"HERDR_ENV=1", "PATH=/bin", "HERDR_PANE_ID=w1:p3", "MY_HERDR=keep",
+		"ANTHROPIC_BASE_URL=http://127.0.0.1:6661", "ANTHROPIC_API_KEY=k", "ANTHROPIC_AUTH_TOKEN=t",
+		"CLAUDE_CODE_OAUTH_TOKEN=o", "ANTHROPIC_BASE_URL_X=keep"})
+	if len(got) != 3 || got[0] != "PATH=/bin" || got[1] != "MY_HERDR=keep" || got[2] != "ANTHROPIC_BASE_URL_X=keep" {
+		t.Errorf("withoutInherited = %q", got)
 	}
 	// The launch prefix clears what an already-running tmux server hands down,
 	// and must not fail when there is nothing to clear.
 	for _, env := range [][]string{
-		{"PATH=/usr/bin:/bin", "HERDR_ENV=1", "HERDR_PANE_ID=w1:p3", "KEEP=1"},
+		{"PATH=/usr/bin:/bin", "HERDR_ENV=1", "HERDR_PANE_ID=w1:p3", "KEEP=1",
+			"ANTHROPIC_BASE_URL=http://127.0.0.1:6661", "ANTHROPIC_API_KEY=k", "CLAUDE_CODE_OAUTH_TOKEN=o"},
 		{"PATH=/usr/bin:/bin", "KEEP=1"},
 	} {
-		cmd := exec.Command("sh", "-c", unsetHerdr+"env")
+		cmd := exec.Command("sh", "-c", unsetInherited+"env")
 		cmd.Env = env
 		out, err := cmd.Output()
 		if err != nil {
 			t.Fatalf("sh: %v", err)
 		}
-		if contains(string(out), "HERDR_") || !contains(string(out), "KEEP=1") {
-			t.Errorf("env after unsetHerdr:\n%s", out)
+		if contains(string(out), "HERDR_") || contains(string(out), "ANTHROPIC_") || contains(string(out), "CLAUDE_CODE_OAUTH_TOKEN") || !contains(string(out), "KEEP=1") {
+			t.Errorf("env after unsetInherited:\n%s", out)
 		}
 	}
 }
