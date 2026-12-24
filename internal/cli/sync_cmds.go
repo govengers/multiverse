@@ -95,12 +95,13 @@ func humanAge(d time.Duration) string {
 func lintCmd() *cli.Command {
 	return &cli.Command{
 		Name:  "lint",
-		Usage: "verify the standing rules (summary, split tag, freshness) for every brain in scope",
+		Usage: "verify the standing rules (summary, split tag, freshness, kebab-case, taxonomy) for every brain in scope",
 		Flags: withBrain(
 			&cli.BoolFlag{Name: "summary", Usage: "only the summary rule"},
 			&cli.BoolFlag{Name: "tags", Usage: "only the split-tag rule"},
 			&cli.BoolFlag{Name: "fresh", Usage: "only the freshness rule"},
 			&cli.BoolFlag{Name: "kebab", Usage: "only the kebab-case name rule"},
+			&cli.BoolFlag{Name: "taxonomy", Usage: "only the closed type, status and directory lists"},
 			&cli.BoolFlag{Name: "json"},
 		),
 		Action: func(_ context.Context, cmd *cli.Command) error {
@@ -109,12 +110,13 @@ func lintCmd() *cli.Command {
 				return err
 			}
 			opts := brain.LintOptions{
-				Summary: cmd.Bool("summary"),
-				Tags:    cmd.Bool("tags"),
-				Fresh:   cmd.Bool("fresh"),
-				Kebab:   cmd.Bool("kebab"),
+				Summary:  cmd.Bool("summary"),
+				Tags:     cmd.Bool("tags"),
+				Fresh:    cmd.Bool("fresh"),
+				Kebab:    cmd.Bool("kebab"),
+				Taxonomy: cmd.Bool("taxonomy"),
 			}
-			if !opts.Summary && !opts.Tags && !opts.Fresh && !opts.Kebab {
+			if opts == (brain.LintOptions{}) {
 				opts = brain.AllRules()
 			}
 
