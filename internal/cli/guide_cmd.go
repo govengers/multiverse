@@ -68,10 +68,11 @@ CORE LOOP
 
 TASK RETRIEVAL (one call instead of a search loop)
 - Starting a task that needs planning or coding? Run explore once:
-    multi explore "<q1>" "<q2>" "<q3>" [--bodies 5] [--hops 1] [--top 5] [--json]
+    multi explore "<q1>" "<q2>" "<q3>" [--bodies 3] [--hops 1] [--top 5] [--json]
   Each query goes through search and similar; the top hits seed one hop along
   [[wikilinks]] (MOCs and hubs are reached, never expanded). Output: every hit as a
-  ` + "`path | summary`" + ` line (seeds, then linked), then the bodies of the best seeds.
+  ` + "`path | summary`" + ` line (seeds, then linked; [deprecated], [draft] etc. in front of the
+  summary when the note is not active), then the bodies of the best seeds.
 - Give 3-5 short queries naming the technologies, projects and the verb of the task.
   More queries beat deeper hops (--hops 2 returns a tenth of a big brain); one
   off-topic query seeds off-topic notes.
@@ -123,7 +124,7 @@ Search/read the brain before answering; capture durable findings as notes. You n
   does; ` + "`.multi.yaml`" + ` keeps refs as typed, the active brain stores the real name.
 - Task start (planning or coding): ` + "`multi explore \"<q1>\" \"<q2>\" \"<q3>\"`" + ` - one call that runs search + similar
   per query, follows one hop of [[wikilinks]] (hubs are listed, not expanded), and prints ranked
-  ` + "`path | summary`" + ` lines plus the bodies of the top 5 seeds (` + "`--bodies N`" + `, ` + "`0`" + ` = summaries only).
+  ` + "`path | summary`" + ` lines plus the bodies of the top 3 seeds (` + "`--bodies N`" + `, ` + "`0`" + ` = summaries only).
   Give 3-5 short queries: technologies, project names, the verb of the task. More queries beat
   deeper hops. Then ` + "`multi read`" + ` anything else that looks relevant.
 - Single lookups: ` + "`multi search \"<terms>\" --json`" + ` (ranked, ALL terms must match) · ` + "`multi similar \"<query>\"`" + ` (semantic) · ` + "`multi list --json`" + ` · ` + "`multi find --type reference --tag <tag> --json`" + `

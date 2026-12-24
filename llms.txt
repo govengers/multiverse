@@ -151,7 +151,8 @@ query goes through `search` and `similar`; the top hits of every list fuse by
 reciprocal rank into seeds, whose outgoing `[[wikilinks]]` are followed for
 `--hops`. MOCs and notes with more than 30 links are hubs: reached, listed,
 never expanded. Seeds rank above linked notes. Output: every hit as a
-`path | summary` line (seeds, then linked), then the bodies of the `--bodies`
+`path | summary` line (seeds, then linked; a status other than `active` in front
+of the summary, as in `[deprecated]`), then the bodies of the `--bodies`
 best seeds (MOC bodies skipped), all within `--max-bytes` (fills seeds, then
 bodies, then linked; a trailer counts what was cut). Give 3-5 short queries naming the
 technologies, projects and the verb of the task; more queries beat deeper hops

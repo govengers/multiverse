@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/mxcd/multiverse/internal/brain"
 )
 
 func TestExploreTextFitsBudgetInValueOrder(t *testing.T) {
@@ -54,5 +56,25 @@ func TestExploreTextUncapped(t *testing.T) {
 	out := exploreText("# h\n", []string{"- a.md | s\n"}, nil, []exploreBody{{"a.md", body}}, 0)
 	if !strings.Contains(out, body) || strings.Contains(out, "# cut") {
 		t.Error("max-bytes 0 should print everything")
+	}
+}
+
+func TestExploreLineShowsStatus(t *testing.T) {
+	hit := func(status, summary string) brain.ExploreHit {
+		return brain.ExploreHit{NoteInfo: brain.NoteInfo{Brain: "b", Path: "d/x.md", Status: status, Summary: summary}}
+	}
+	for _, c := range []struct {
+		hit       brain.ExploreHit
+		withBrain bool
+		want      string
+	}{
+		{hit("active", "s"), false, "- d/x.md | s\n"},
+		{hit("", "s"), true, "- b:d/x.md | s\n"},
+		{hit("deprecated", "s"), false, "- d/x.md | [deprecated] s\n"},
+		{hit("draft", ""), true, "- b:d/x.md | [draft] (no summary)\n"},
+	} {
+		if got := exploreLine(c.hit, c.withBrain); got != c.want {
+			t.Errorf("got %q, want %q", got, c.want)
+		}
 	}
 }

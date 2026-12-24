@@ -189,7 +189,7 @@ func exploreCmd() *cli.Command {
 		Description: "Runs every query through `search` and `similar`, unions the top hits as seeds,\n" +
 			"follows their outgoing wikilinks for --hops (MOCs and other hubs are reached but\n" +
 			"never expanded), and prints the result ranked: every summary as a `path | summary`\n" +
-			"line, then the full body of the --bodies best notes, all within --max-bytes (it fills\n" +
+			"line (a status other than active in front, e.g. [deprecated]), then the full body of the --bodies best notes, all within --max-bytes (it fills\n" +
 			"seeds, then bodies, then linked, and counts what it cut). Give 3-5 short queries that\n" +
 			"name the technologies, projects and the verb of the task; more queries beat\n" +
 			"deeper hops. No model in the loop: the caller reads summaries, then bodies.",
@@ -263,22 +263,12 @@ func exploreCmd() *cli.Command {
 			}
 			header := fmt.Sprintf("# explore: %s\n# %d seeds, %d linked (%d hop), bodies of the top %d\n",
 				strings.Join(queries, " | "), seeds, linked, opt.Hops, bodies)
-			line := func(h brain.ExploreHit) string {
-				s := h.Summary
-				if s == "" {
-					s = "(no summary)"
-				}
-				if sc.multiSource() {
-					return fmt.Sprintf("- %s:%s | %s\n", h.Brain, h.Path, s)
-				}
-				return fmt.Sprintf("- %s | %s\n", h.Path, s)
-			}
 			var seedLines, linkedLines []string
 			for _, h := range hits {
 				if h.Hop == 0 {
-					seedLines = append(seedLines, line(h))
+					seedLines = append(seedLines, exploreLine(h, sc.multiSource()))
 				} else {
-					linkedLines = append(linkedLines, line(h))
+					linkedLines = append(linkedLines, exploreLine(h, sc.multiSource()))
 				}
 			}
 			var bodyList []exploreBody
@@ -289,6 +279,22 @@ func exploreCmd() *cli.Command {
 			return nil
 		},
 	}
+}
+
+// exploreLine renders one hit as `path | summary`. A status other than active
+// goes in front of the summary, so a superseded note is not taken for current.
+func exploreLine(h brain.ExploreHit, withBrain bool) string {
+	path, s := h.Path, h.Summary
+	if withBrain {
+		path = h.Brain + ":" + path
+	}
+	if s == "" {
+		s = "(no summary)"
+	}
+	if h.Status != "" && !strings.EqualFold(h.Status, "active") {
+		s = "[" + h.Status + "] " + s
+	}
+	return fmt.Sprintf("- %s | %s\n", path, s)
 }
 
 // exploreBody is one note body explore prints after the summaries.

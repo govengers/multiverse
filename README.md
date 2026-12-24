@@ -386,7 +386,8 @@ half of its best parent's score, scaled by the same status/pin/type weights
 as `search`.
 
 The output is plain text for the calling model: every hit as a `path | summary`
-line (seeds, then linked), followed by the full bodies of the `--bodies` best
+line (seeds, then linked; a status other than `active` stands in front of the
+summary, as in `[deprecated]`), followed by the full bodies of the `--bodies` best
 seeds (default 3, `0` for summaries only; MOC bodies are skipped because they
 are link lists, not knowledge). The text stays under `--max-bytes` (default
 24000, `0` = no cap), because agent harnesses move bigger tool output into a
