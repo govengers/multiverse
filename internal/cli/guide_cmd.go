@@ -55,7 +55,7 @@ CORE LOOP
   read     multi summary "<note>"           the one-line gate
            multi read "<note>"              the deliberate full body read
            multi fm "<note>"                full front matter
-  write    multi write --title "<t>" --summary "<one line>" --tags <tag> \
+  write    multi write --dir <dir> --title "<t>" --summary "<one line>" --tags <tag> \
                  --source "<where>" --freshness "<currency>" --body "<md>"
            multi write --pinned ...         pin a critical fact into wake-up
            multi append "<note>" --content "<md>"
@@ -82,15 +82,19 @@ TASK RETRIEVAL (one call instead of a search loop)
 WRITE CONTRACT (enforced)
 - --summary is REQUIRED: one line, about the note's contents (not its title).
 - type: moc|reference|decision|hub|meta (default reference); status: active|draft|deprecated.
-  A brain with a closed taxonomy (.multi/brain.yaml) rejects values outside it - the
-  error lists what's allowed.
+  A brain with a closed taxonomy (.multi/brain.yaml) rejects types, statuses and
+  top-level directories outside it - the error lists what's allowed. Once it lists
+  directories, every note but a moc or meta one needs --dir.
+- The file name (from --title or --path) is at most 80 characters: name the subject there,
+  put the full statement in --summary.
 - A write that looks like a near-duplicate of an existing note prints a warning with
   candidates - prefer ` + "`multi append`" + ` to writing the same fact under a new name.
 - Content notes should carry their split tag plus source/retrieved/freshness; ` + "`multi lint`" + ` checks.
 - created/retrieved are auto-filled; every write auto-commits.
 - Filenames are forced to kebab-case (lowercase-with-hyphens) for cross-platform safety:
   --title "Formula Student" lands at .../formula-student.md, while the in-note H1 stays human.
-  Reference notes by name in any case ("Formula Student" or "formula-student") - both resolve.
+  Reference notes by name in any case ("Formula Student" or "formula-student") - both resolve,
+  as does a former name listed under ` + "`aliases`" + ` in the note's front matter.
 
 OTHER REPOSITORIES (per-machine checkouts, never synced)
   path     multi repo path <id|alias>       absolute path only; non-zero exit when unknown or gone
@@ -130,7 +134,8 @@ Search/read the brain before answering; capture durable findings as notes. You n
 - Single lookups: ` + "`multi search \"<terms>\" --json`" + ` (ranked, ALL terms must match) · ` + "`multi similar \"<query>\"`" + ` (semantic) · ` + "`multi list --json`" + ` · ` + "`multi find --type reference --tag <tag> --json`" + `
 - Read:  ` + "`multi summary \"<note>\"`" + ` (the one-line gate) · ` + "`multi read \"<note>\"`" + ` (full body)
 - Write (auto-committed; ` + "`--summary`" + ` is REQUIRED, one line about contents):
-  ` + "`multi write --title \"<t>\" --summary \"<one line>\" --tags <tag> --source \"<where>\" --freshness \"<currency>\" --body \"<md>\"`" + `
+  (keep ` + "`--title`" + ` short, it becomes the file name, max 80 characters; the full statement is the summary)
+  ` + "`multi write --dir <dir> --title \"<t>\" --summary \"<one line>\" --tags <tag> --source \"<where>\" --freshness \"<currency>\" --body \"<md>\"`" + `
 - Append to a note: ` + "`multi append \"<note>\" --content \"<md>\"`" + `; when the note outgrew its summary, add ` + "`--summary \"<line>\"`" + ` (also ` + "`--freshness`" + `, ` + "`--retrieved`" + `) - never hand-edit those values
 - Sync everything in scope: ` + "`multi sync`" + `
 - Resolve other repositories with ` + "`multi repo path <id|alias>`" + `; never guess a checkout path. If it is not

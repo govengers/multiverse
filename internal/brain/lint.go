@@ -27,7 +27,7 @@ type LintOptions struct {
 	Tags     bool // every content note carries exactly one split tag
 	Fresh    bool // every content note records source + retrieved + freshness
 	Kebab    bool // every file and directory name is kebab-case
-	Taxonomy bool // type/status stay within the brain's closed vocabularies
+	Taxonomy bool // type, status and directory stay within the brain's closed vocabularies
 }
 
 // AllRules enables every rule.
@@ -62,6 +62,12 @@ func (b *Brain) Lint(opts LintOptions) (LintReport, error) {
 				rep.add(rel, "summary", fmt.Sprintf("front matter is not valid YAML (%v); quote values containing \": \"", n.FMErr))
 			} else if strings.TrimSpace(n.FM.Summary) == "" {
 				rep.add(rel, "summary", "missing summary")
+			}
+		}
+
+		if opts.Taxonomy {
+			if err := b.Settings.Taxonomy.CheckDir(rel); err != nil {
+				rep.add(rel, "taxonomy", err.Error())
 			}
 		}
 

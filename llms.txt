@@ -110,6 +110,7 @@ summary: One-line description — the gate readers read first  (REQUIRED)
 source: ...            # provenance
 retrieved: <YYYY-MM-DD># auto-filled
 freshness: ...         # one-line currency/trust note
+aliases: [old-name]    # optional: other names the note resolves under
 ```
 
 Standing rules: every note has a `summary`; every *content* note carries one
@@ -118,10 +119,15 @@ split tag and records `source`/`retrieved`/`freshness`; hubs and the
 co-edit a shared note. File and directory names are kebab-case (lowercase,
 hyphen-separated, ASCII) — `multi write` slugs `--title`/`--dir`/`--path` for you
 while keeping the in-note `# H1` human, and `multi fix` migrates a legacy brain.
+A new note's file name is at most 80 characters: name the subject in `--title`,
+put the full statement in `--summary`. A renamed note stays reachable under its
+former name when that name is listed under `aliases:`; a file name always wins.
 
-A brain may close its `type`/`status` vocabularies (`taxonomy:` in
-`.multi/brain.yaml`) — then writes outside them are rejected with the allowed
-values in the error, and `multi lint` flags drift. `pinned: true` front matter
+A brain may close its `type`, `status` and top-level directory vocabularies
+(`taxonomy:` with `types`, `statuses`, `dirs` in `.multi/brain.yaml`) - then
+writes outside them are rejected with the allowed values in the error, and
+`multi lint` flags drift. Once `dirs` is set, every new note except a `moc` or
+`meta` one needs a `--dir`. `pinned: true` front matter
 surfaces a note in `multi wake-up`; the `wakeup:` settings list names the
 identity notes printed there in full. `filing_rules:` names a note whose body
 replaces the ingester's built-in filing rules (layout, note size, chronology,

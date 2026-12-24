@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -183,6 +185,45 @@ func TestOpenRefAppliesLocalEmbeddings(t *testing.T) {
 		es := sb.Brain.Embeddings()
 		if es == nil || es.BaseURL != "http://gpu:8090/v1" || es.Model != "local-model" {
 			t.Errorf("%s: embeddings %+v", ref, es)
+		}
+	}
+}
+
+func TestResolveNoteByAlias(t *testing.T) {
+	a, b := mkBrain(t, "alpha"), mkBrain(t, "beta")
+	put := func(root, rel, content string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(root, rel), []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(a, "renamed.md", "---\nsummary: s\naliases: [old-name, taken, twice]\n---\n")
+	put(a, "second.md", "---\nsummary: s\naliases: [twice]\n---\n")
+	put(b, "taken.md", "---\nsummary: s\n---\n")
+	put(b, "third.md", "---\nsummary: s\naliases: [twice]\n---\n")
+	sc, err := buildScope(&config.Config{}, &config.Binding{Sources: []string{a, b}}, "test")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for ref, want := range map[string]string{
+		"old-name":       "alpha:renamed.md",
+		"alpha:old-name": "alpha:renamed.md",
+		"taken":          "beta:taken.md", // a file name in one brain beats an alias in another
+		"alpha:taken":    "alpha:renamed.md",
+	} {
+		sb, rel, err := sc.resolveNote(ref)
+		if got := sb.Name + ":" + rel; err != nil || got != want {
+			t.Errorf("resolveNote(%q) = %s, %v; want %s", ref, got, err, want)
+		}
+	}
+	for ref, want := range map[string]string{
+		"twice":         "ambiguous", // within alpha, so beta's single claim must not win
+		"beta:old-name": "no note matches",
+		"nothing":       "no note matches",
+	} {
+		if _, _, err := sc.resolveNote(ref); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("resolveNote(%q) should fail with %q, got %v", ref, want, err)
 		}
 	}
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 
@@ -135,42 +136,73 @@ func (s *Scope) sourceNames() string {
 
 // resolveNote finds a note across the scope's source brains. A "brain:note"
 // prefix targets a specific source; otherwise a name matching in exactly one
-// brain wins and cross-brain matches are reported as ambiguous.
+// brain wins and cross-brain matches are reported as ambiguous. Aliases count
+// only when no source has a note of that name.
 func (s *Scope) resolveNote(ref string) (ScopedBrain, string, error) {
 	ref = strings.TrimSpace(ref)
 	if ref == "" {
 		return ScopedBrain{}, "", errors.New("a note name or path is required")
 	}
-	if i := strings.Index(ref, ":"); i > 0 {
-		prefix := ref[:i]
+	sources, name := s.Sources, ref
+	if prefix, rest, ok := strings.Cut(ref, ":"); ok && prefix != "" {
 		for _, sb := range s.Sources {
 			if sb.Name == prefix || slices.Contains(sb.Aliases, prefix) {
-				rel, err := sb.Resolve(ref[i+1:])
-				return sb, rel, err
+				sources, name = []ScopedBrain{sb}, rest
+				break
 			}
 		}
 	}
+	sb, rel, err := resolveIn(sources, name, false, (*brain.Brain).ResolveName)
+	var missing *brain.NotFoundError
+	if !errors.As(err, &missing) {
+		return sb, rel, err
+	}
+	sb, rel, err = resolveIn(sources, name, true, (*brain.Brain).ResolveAlias)
+	if errors.As(err, &missing) {
+		return ScopedBrain{}, "", fmt.Errorf("no note matches %q in scope (sources: %s)", ref, s.sourceNames())
+	}
+	if err == nil {
+		fmt.Fprintf(os.Stderr, "note: %q is an alias of %s:%s\n", name, sb.Name, rel)
+	}
+	return sb, rel, err
+}
+
+// resolveIn runs one kind of lookup over the sources and returns the only hit.
+// When strict, a name that is ambiguous within one source stays ambiguous even if
+// another source has a single hit.
+func resolveIn(sources []ScopedBrain, name string, strict bool, lookup func(*brain.Brain, string) (string, error)) (ScopedBrain, string, error) {
 	type hit struct {
 		sb  ScopedBrain
 		rel string
 	}
 	var hits []hit
-	for _, sb := range s.Sources {
-		if rel, err := sb.Resolve(ref); err == nil {
+	var failed error // why a source gave no answer, other than having no such note
+	for _, sb := range sources {
+		rel, err := lookup(sb.Brain, name)
+		var missing *brain.NotFoundError
+		switch {
+		case err == nil:
 			hits = append(hits, hit{sb, rel})
+		case !errors.As(err, &missing) && failed == nil:
+			failed = fmt.Errorf("%s: %w", sb.Name, err)
 		}
 	}
-	switch len(hits) {
-	case 1:
+	var ambiguous *brain.AmbiguousError
+	switch {
+	case strict && errors.As(failed, &ambiguous):
+		return ScopedBrain{}, "", failed
+	case len(hits) == 1:
 		return hits[0].sb, hits[0].rel, nil
-	case 0:
-		return ScopedBrain{}, "", fmt.Errorf("no note matches %q in scope (sources: %s)", ref, s.sourceNames())
-	default:
+	case len(hits) > 1:
 		var opts []string
 		for _, h := range hits {
 			opts = append(opts, h.sb.Name+":"+h.rel)
 		}
-		return ScopedBrain{}, "", fmt.Errorf("%q matches multiple brains: %s — qualify with brain:note", ref, strings.Join(opts, ", "))
+		return ScopedBrain{}, "", fmt.Errorf("%q matches multiple brains: %s - qualify with brain:note", name, strings.Join(opts, ", "))
+	case failed != nil:
+		return ScopedBrain{}, "", failed
+	default:
+		return ScopedBrain{}, "", &brain.NotFoundError{Query: name}
 	}
 }
 

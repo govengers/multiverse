@@ -20,9 +20,9 @@ func writeCmd() *cli.Command {
 			"--summary. Body comes from --body or, with --stdin, standard input. The note\n" +
 			"lands in the scope's first target brain unless --brain selects another.",
 		Flags: withBrain(
-			&cli.StringFlag{Name: "title", Usage: "note title (also the filename unless --path)"},
+			&cli.StringFlag{Name: "title", Usage: fmt.Sprintf("note title (also the filename unless --path, at most %d characters)", brain.MaxNameLen)},
 			&cli.StringFlag{Name: "path", Usage: "explicit vault-relative path"},
-			&cli.StringFlag{Name: "dir", Usage: "directory for the note when using --title"},
+			&cli.StringFlag{Name: "dir", Usage: "directory for the note when using --title (a brain may close the list)"},
 			&cli.StringFlag{Name: "type", Value: "reference", Usage: "moc|reference|decision|hub|meta"},
 			&cli.StringFlag{Name: "status", Value: "active", Usage: "active|draft|deprecated"},
 			&cli.BoolFlag{Name: "pinned", Usage: "surface this note in `multi wake-up`"},

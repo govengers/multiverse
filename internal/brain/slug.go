@@ -118,9 +118,13 @@ func IsKebabPath(rel string) (string, bool) {
 // slugKey is the canonical match key for a note name or wikilink target: the
 // kebab slug of its base name, with any ".md" extension removed. Two references
 // that name the same note share a slug key regardless of case or spacing, so it
-// is what link resolution and the backlink graph compare on.
+// is what link resolution and the backlink graph compare on. A name without
+// slug-able characters ("東京") is its own key.
 func slugKey(name string) string {
 	base := filepath.Base(filepath.ToSlash(strings.TrimSpace(name)))
 	base = strings.TrimSuffix(base, ".md")
-	return Slugify(base)
+	if key := Slugify(base); key != "" {
+		return key
+	}
+	return base
 }

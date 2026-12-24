@@ -2,9 +2,7 @@ package brain
 
 import (
 	"errors"
-	"path/filepath"
 	"sort"
-	"strings"
 )
 
 // ExploreOptions bounds one explore call.
@@ -64,24 +62,15 @@ func (b *Brain) Explore(queries []string, opt ExploreOptions) ([]ExploreHit, err
 		return nil, nil
 	}
 
-	// The link graph over the whole brain, targets resolved on slug keys like
-	// Backlinks does, so a link written in any casing still connects.
-	rels, err := b.Notes()
+	// The link graph over the whole brain.
+	notes, err := b.loadAll()
 	if err != nil {
 		return nil, err
 	}
-	loaded := map[string]*Note{}
-	byKey := map[string]string{}
-	for _, rel := range rels {
-		n, err := b.Load(rel)
-		if err != nil {
-			return nil, err
-		}
-		loaded[rel] = n
-		key := slugKey(strings.TrimSuffix(filepath.Base(rel), ".md"))
-		if _, dup := byKey[key]; !dup {
-			byKey[key] = rel
-		}
+	ix := indexLinks(notes)
+	loaded := make(map[string]*Note, len(notes))
+	for _, n := range notes {
+		loaded[n.Rel] = n
 	}
 
 	frontier := make([]string, 0, len(hop))
@@ -101,16 +90,17 @@ func (b *Brain) Explore(queries []string, opt ExploreOptions) ([]ExploreHit, err
 				continue
 			}
 			for _, l := range links {
-				t, ok := byKey[slugKey(l)]
-				if !ok || t == rel {
-					continue
-				}
-				if _, seen := hop[t]; !seen {
-					hop[t] = d
-					next = append(next, t)
-				}
-				if s := score[rel] * 0.5 * rankWeight(&loaded[t].FM); hop[t] == d && s > score[t] {
-					score[t] = s
+				for _, t := range ix.targets(l) {
+					if t == rel {
+						continue
+					}
+					if _, seen := hop[t]; !seen {
+						hop[t] = d
+						next = append(next, t)
+					}
+					if s := score[rel] * 0.5 * rankWeight(&loaded[t].FM); hop[t] == d && s > score[t] {
+						score[t] = s
+					}
 				}
 			}
 		}

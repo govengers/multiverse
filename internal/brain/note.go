@@ -47,6 +47,23 @@ func (b *Brain) Load(rel string) (*Note, error) {
 	return parseNote(filepath.ToSlash(rel), data), nil
 }
 
+// loadAll reads every note, in Notes order.
+func (b *Brain) loadAll() ([]*Note, error) {
+	rels, err := b.Notes()
+	if err != nil {
+		return nil, err
+	}
+	notes := make([]*Note, 0, len(rels))
+	for _, rel := range rels {
+		n, err := b.Load(rel)
+		if err != nil {
+			return nil, err
+		}
+		notes = append(notes, n)
+	}
+	return notes, nil
+}
+
 func parseNote(rel string, data []byte) *Note {
 	n := &Note{Rel: rel}
 	lines := strings.Split(string(data), "\n")
@@ -95,7 +112,11 @@ func (fm FrontMatter) Render() string {
 	scalar("source_updated", fm.SourceUpdated)
 	scalar("retrieved", fm.Retrieved)
 	scalar("freshness", fm.Freshness)
-	list("aliases", fm.Aliases)
+	aliases := make([]string, len(fm.Aliases))
+	for i, a := range fm.Aliases {
+		aliases[i] = yamlQuote(a) // free text: a bare comma, bracket or null would not survive the inline list
+	}
+	list("aliases", aliases)
 	b.WriteString("---\n")
 	return b.String()
 }
@@ -111,6 +132,10 @@ func yamlScalar(s string) string {
 	if !needsQuote {
 		return s
 	}
+	return yamlQuote(s)
+}
+
+func yamlQuote(s string) string {
 	r := strings.NewReplacer(`\`, `\\`, `"`, `\"`)
 	return `"` + r.Replace(s) + `"`
 }

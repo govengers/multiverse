@@ -5,9 +5,11 @@
 package brain
 
 import (
+	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"path"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -23,7 +25,8 @@ type Settings struct {
 	// Split lists the mutually-exclusive "half" tags every content note must
 	// carry exactly one of (e.g. [domain, operations]). Empty disables the rule.
 	Split []string `yaml:"split,omitempty"`
-	// Taxonomy closes the type/status vocabularies. Empty lists disable the rule.
+	// Taxonomy closes the type, status and directory vocabularies. Empty lists
+	// disable the rule.
 	Taxonomy Taxonomy `yaml:"taxonomy,omitempty"`
 	// Wakeup lists the identity notes `multi wake-up` prints in full (L0).
 	// Keep them short — they are loaded at the start of every session.
@@ -41,11 +44,13 @@ type Settings struct {
 	FilingRules string `yaml:"filing_rules,omitempty"`
 }
 
-// Taxonomy is the closed vocabulary for note front matter. A configured list
-// makes writes reject and lint flag values outside it.
+// Taxonomy is the closed vocabulary for note front matter and placement. A
+// configured list makes writes reject and lint flag values outside it.
 type Taxonomy struct {
 	Types    []string `yaml:"types,omitempty"`
 	Statuses []string `yaml:"statuses,omitempty"`
+	// Dirs names the top-level directories; what nests below them is free.
+	Dirs []string `yaml:"dirs,omitempty"`
 }
 
 // CheckType returns an error when types are closed and t is not among them.
@@ -56,6 +61,21 @@ func (x Taxonomy) CheckType(t string) error {
 // CheckStatus returns an error when statuses are closed and s is not among them.
 func (x Taxonomy) CheckStatus(s string) error {
 	return checkVocab("status", s, x.Statuses)
+}
+
+// CheckDir returns an error when directories are closed and the note at the
+// vault-relative path rel sits outside them. Root notes and templates are exempt.
+func (x Taxonomy) CheckDir(rel string) error {
+	top, _, nested := strings.Cut(rel, "/")
+	if !nested || strings.EqualFold(top, "templates") {
+		return nil
+	}
+	// Writes slug their path, so the listed names are compared as slugs too.
+	allowed := make([]string, len(x.Dirs))
+	for i, d := range x.Dirs {
+		allowed[i] = SlugifyPath(d)
+	}
+	return checkVocab("directory", SlugifyPath(top), allowed)
 }
 
 func checkVocab(field, v string, allowed []string) error {
@@ -157,14 +177,35 @@ func (b *Brain) Notes() ([]string, error) {
 }
 
 // Resolve turns a wikilink-style query (bare name, name.md, or exact relative
-// path) into a single vault-relative note path.
+// path) into a single vault-relative note path. A file name always wins; only a
+// query that names no file is looked up among the front-matter aliases.
 func (b *Brain) Resolve(q string) (string, error) {
+	rel, err := b.ResolveName(q)
+	var missing *NotFoundError
+	if errors.As(err, &missing) {
+		return b.ResolveAlias(q)
+	}
+	return rel, err
+}
+
+// ResolveAlias is Resolve on front-matter aliases alone: the names a note was
+// known by before it was renamed, or is also known by.
+func (b *Brain) ResolveAlias(q string) (string, error) {
+	notes, err := b.loadAll()
+	if err != nil {
+		return "", err
+	}
+	return single(q, indexLinks(notes).byAlias(q))
+}
+
+// ResolveName is Resolve on paths and file names alone.
+func (b *Brain) ResolveName(q string) (string, error) {
 	q = filepath.ToSlash(strings.TrimSpace(q))
 	if strings.HasSuffix(q, ".md") && fileExists(filepath.Join(b.Root, q)) {
-		return q, nil
+		return path.Clean(q), nil
 	}
 	if fileExists(filepath.Join(b.Root, q+".md")) {
-		return q + ".md", nil
+		return path.Clean(q + ".md"), nil
 	}
 	notes, err := b.Notes()
 	if err != nil {
@@ -189,6 +230,11 @@ func (b *Brain) Resolve(q string) (string, error) {
 	if len(matches) == 0 {
 		matches = fuzzy
 	}
+	return single(q, matches)
+}
+
+// single returns the only match of a query, or the error that says why there is none.
+func single(q string, matches []string) (string, error) {
 	switch len(matches) {
 	case 1:
 		return matches[0], nil

@@ -134,7 +134,7 @@ multi list                 # index: every note + its summary
 multi summary "<note>"     # one note's summary
 multi search "<query>"     # match path / summary / tags
 multi read "<note>"        # the deliberate full read
-multi write --title "..." --summary "..." --tags ...   # create a note (summary enforced)
+multi write --dir ... --title "..." --summary "..." --tags ...   # create a note (summary enforced)
 multi sync                 # pull + commit + push (transport you don't think about)
 multi lint                 # verify the standing rules hold
 ` + "```" + `
@@ -216,9 +216,13 @@ freshness: ...         # one-line read of how current/trustworthy this is
 - **About contents, not the title.** A reader decides relevance from this line alone.
 - **Concrete and specific.** Name the scope and the distinguishing detail.
 
+### A good name
+- **Short.** The title becomes the file name, at most 80 characters. It names the subject; the
+  full statement is the summary.
+
 ## Create / update
 
-- **Create:** ` + "`multi write --title \"...\" --summary \"...\" --tags <split>,topic --source \"...\" --freshness \"...\"`" + `. Then link it from its MOC and hub.
+- **Create:** ` + "`multi write --dir <dir> --title \"...\" --summary \"...\" --tags <split>,topic --source \"...\" --freshness \"...\"`" + `. Then link it from its MOC and hub.
 - **Update:** edit the body, then **re-evaluate the ` + "`summary`" + `** against it. A stale summary is a bug.
 
 ## Verify before you finish

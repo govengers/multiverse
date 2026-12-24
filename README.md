@@ -252,22 +252,28 @@ summary: One-line description — the gate readers read first
 source: ...            # provenance
 retrieved: <YYYY-MM-DD># auto-filled
 freshness: ...         # one-line currency/trust note
+aliases: [old-name]    # optional: other names the note resolves under
 ```
 
 **Standing rules** (enforced by `multi lint`): every note has a `summary`; every
 *content* note carries one split tag and records `source`/`retrieved`/`freshness`;
 hubs and the `[[wikilink]]` graph are the index, not folders.
 
-**Closed taxonomy (optional).** A brain can close its `type`/`status`
-vocabularies in `.multi/brain.yaml` — then `multi write` rejects and
-`multi lint` flags anything outside them, so the vocabulary can't drift as
-agents write:
+**Closed taxonomy (optional).** A brain can close its `type`, `status` and
+top-level directory vocabularies in `.multi/brain.yaml` - then `multi write`
+rejects and `multi lint` flags anything outside them, so the vocabulary can't
+drift as agents write:
 
 ```yaml
 taxonomy:
   types: [pattern, reference, decision, lesson, project, journal, moc, feedback]
   statuses: [active, draft, deprecated, archived]
+  dirs: [tooling, projects, journals]   # subdirectories below these are free
 ```
+
+With `dirs` set, a new note in the brain root must be a navigation note
+(`type: moc` or `meta`); everything else needs a `--dir`. `templates/` is always
+allowed.
 
 **Ignored directories (optional).** A brain that hosts tooling alongside its
 notes (a docs site, a visual plan app) can exclude directory names from note
@@ -308,6 +314,19 @@ human-readable, and you can still reference a note by any casing. To migrate an
 existing brain, `multi fix` renames every file and directory and rewrites every
 `[[wikilink]]` to match (`--dry-run` to preview, `--keep-display` to preserve a
 link's rendered text as `[[slug|Old Name]]`).
+
+**File names are short.** `multi write` refuses a new note whose file name is
+longer than 80 characters: a name is what readers scan and links repeat, so it
+names the subject, and the full statement goes into the `summary`. A short
+`--path <dir>/<name>` (it replaces `--dir`) keeps a long `--title` as the heading. Notes that already have a longer
+name keep working, and `--force` still overwrites them.
+
+**Old names keep working.** After renaming a note, list its former name under
+`aliases:` in its front matter. Every command that takes a note then finds it
+under that name too (and says so on stderr), and `[[wikilinks]]` to it still
+connect in `backlinks`, `orphans` and `explore`. A file name always wins over an
+alias; an alias that two notes claim is reported as ambiguous. `multi write
+--force` keeps the aliases of the note it overwrites.
 
 ## Semantic recall — the shadow index
 

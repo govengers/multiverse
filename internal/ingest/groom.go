@@ -147,7 +147,7 @@ content; never fabricate. Other rule violations: repair per the rule's intent.
 For each note over 20 KB: read it fully; rewrite it in place as the current state
 of its fact (target under 12 KB); move every dated/session section VERBATIM into
 journals/<basename>-log.md (create with @@multi write --dir journals --type journal@@,
-then @@append@@); extract distinct durable facts into their own notes in the same
+shortening <basename> when the name would pass 80 characters, then @@append@@); extract distinct durable facts into their own notes in the same
 directory (one fact each, linked both ways). Every sentence of the original ends up
 in exactly one of: the note, a fact note, the log.
 

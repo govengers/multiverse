@@ -82,9 +82,10 @@ making a new one.
       (@@append@@ for a genuinely additional detail; direct body edit for a correction).
    b. It is chronology of an existing note → @@journals/<basename>-log.md@@.
    c. It is a new fact → @@multi --brain %[1]s write --dir <domain> --type <type> --title
-      "<fact>" --summary "<one specific line>" --tags <t> --source "<where learned>"
+      "<subject, short>" --summary "<the fact in one specific line>" --tags <t> --source "<where learned>"
       --freshness "<honest line>" --body "<fact>\n\n## Related\n- [[a]]\n- [[b]]"@@
-      then add the backlink in at least one of the related notes.
+      then add the backlink in at least one of the related notes. The title becomes the
+      file name, at most 80 characters: name the subject, state the fact in the summary.
    d. It supersedes an existing note → deprecate the old one (see filing rules).
 5. Be conservative with rewrites - improve, don't vandalise. Everything is git-tracked,
    but aim for net-positive edits only.
@@ -130,15 +131,16 @@ const defaultJobRules = `- **Directory = domain, type = front matter.** Top-leve
   specific project's instance of a technology goes to the PROJECT dir; reusable
   knowledge about the technology goes to the TECHNOLOGY dir. Never create a new
   top-level directory; never file a content note in atlas/, journals/ or templates/.
-- **One fact per note**, kebab-case filename that names the fact, basename unique
+- **One fact per note**, short kebab-case filename that names its subject, basename unique
   brain-wide. Wikilinks are bare basenames (@@[[note-name]]@@), never paths.
 - **Canonical notes stay canonical.** A note describes the CURRENT state of its fact
   and stays under ~12 KB. Never grow it by appending dated "Update dd.MM.yyyy" sections.
   When a fact changed: rewrite the section that changed in place. When something
   happened (a session, a release, a review round): that is chronology and goes to
   @@journals/<note-basename>-log.md@@ (create it via @@multi write --dir journals --type journal@@
-  if missing, then @@append@@), linked from the note's Related section. When a genuinely
-  new distinct fact emerged: a new note in the same domain dir, linked both ways.
+  if missing, shortening <note-basename> when the name would pass 80 characters; then
+  @@append@@), linked from the note's Related section. When a genuinely new distinct
+  fact emerged: a new note in the same domain dir, linked both ways.
 - **Lateral wiring beats MOC wiring.** Every note you create must link at least two
   related notes in its @@## Related@@ section and get a backlink from at least one of
   them. Atlas MOCs (atlas/<domain>.md) are curated maps of load-bearing notes; add a

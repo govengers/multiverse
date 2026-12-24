@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"strings"
 	"time"
@@ -12,6 +13,10 @@ import (
 // ErrSummaryRequired enforces the brain's first standing rule: no note without a
 // one-line summary. This is the guarantee that makes the brain navigable.
 var ErrSummaryRequired = errors.New("a note must have a one-line summary (the gate readers read first)")
+
+// MaxNameLen caps the file name of a new note, in characters without ".md". A
+// name is what readers scan and links repeat; the statement belongs in the summary.
+const MaxNameLen = 80
 
 // WriteParams describes a note to create.
 type WriteParams struct {
@@ -30,8 +35,9 @@ type WriteParams struct {
 	Force     bool // overwrite an existing note
 }
 
-// Write creates a note from params, enforcing the summary rule and auto-filling
-// created/retrieved dates. It returns the note's vault-relative path.
+// Write creates a note from params, enforcing the summary, naming and taxonomy
+// rules and auto-filling created/retrieved dates. It returns the note's
+// vault-relative path.
 func (b *Brain) Write(p WriteParams) (string, error) {
 	if strings.TrimSpace(p.Summary) == "" {
 		return "", ErrSummaryRequired
@@ -51,10 +57,19 @@ func (b *Brain) Write(p WriteParams) (string, error) {
 		}
 	}
 	abs := filepath.Join(b.Root, filepath.FromSlash(rel))
-	if !p.Force {
-		if _, err := os.Stat(abs); err == nil {
-			return "", fmt.Errorf("note already exists: %s (use --force to overwrite, or `multi append`)", rel)
+	var aliases []string
+	if !fileExists(abs) {
+		if err := b.checkPlacement(rel, orDefault(p.Type, "reference")); err != nil {
+			return "", err
 		}
+	} else if !p.Force {
+		return "", fmt.Errorf("note already exists: %s (use --force to overwrite, or `multi append`)", rel)
+	} else if old, err := b.Load(rel); err != nil {
+		return "", err
+	} else if old.FMErr != nil && strings.Contains("\n"+old.RawFM, "\naliases:") {
+		return "", fmt.Errorf("%s: front matter is not valid YAML (%v), so its aliases would be lost: repair it first", rel, old.FMErr)
+	} else {
+		aliases = old.FM.Aliases // links to its other names must survive the rewrite
 	}
 
 	today := time.Now().Format("2006-01-02")
@@ -68,6 +83,7 @@ func (b *Brain) Write(p WriteParams) (string, error) {
 		Source:    p.Source,
 		Retrieved: orDefault(p.Retrieved, today),
 		Freshness: p.Freshness,
+		Aliases:   aliases,
 	}
 
 	title := p.Title
@@ -95,6 +111,22 @@ func (b *Brain) Write(p WriteParams) (string, error) {
 		return "", err
 	}
 	return rel, nil
+}
+
+// checkPlacement vets the name and directory of a new note. Overwriting is not
+// placement: a note from before the rules can still be rewritten where it is.
+func (b *Brain) checkPlacement(rel, typ string) error {
+	name := strings.TrimSuffix(path.Base(rel), ".md")
+	if len(name) > MaxNameLen {
+		return fmt.Errorf("note name is %d characters, the limit is %d: %s\n"+
+			"name the subject in --title and put the full statement in --summary; to keep a long heading, name the file with --path <dir>/<name>, which replaces --dir",
+			len(name), MaxNameLen, name)
+	}
+	dirs := b.Settings.Taxonomy.Dirs
+	if len(dirs) > 0 && !strings.Contains(rel, "/") && typ != "meta" && typ != "moc" {
+		return fmt.Errorf("the brain root is for navigation notes (type meta or moc): put the note in a directory with --dir, or with --path <dir>/<name>, which replaces --dir (%s)", strings.Join(dirs, "|"))
+	}
+	return b.Settings.Taxonomy.CheckDir(rel)
 }
 
 // Append adds content to the body of an existing note, leaving its front matter
@@ -188,8 +220,8 @@ func notePath(p WriteParams) string {
 		return ""
 	}
 	name := slugOrUntitled(p.Title) + ".md"
-	if p.Dir != "" {
-		return SlugifyPath(p.Dir) + "/" + name
+	if dir := SlugifyPath(p.Dir); dir != "" {
+		return dir + "/" + name
 	}
 	return name
 }
